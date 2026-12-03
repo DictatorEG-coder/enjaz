@@ -66,7 +66,7 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
-          APK_CERT="$( "$APKSIGNER" verify --print-certs "$APK" 2>&1 | awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF); exit}' | tr -d ':[:space:]' )"
+          APK_CERT="$( "$APKSIGNER" verify --print-certs "$APK" 2>&1 | awk '/certificate SHA-256 digest:/ {print toupper($NF); exit}' | tr -d ':[:space:]' )"
           if [[ ! "$APK_CERT" =~ ^[0-9A-F]{64}$ ]]; then
             echo "::error::Could not extract a valid SHA-256 signer certificate digest from the Release APK."
             "$APKSIGNER" verify --print-certs "$APK" 2>&1 || true
