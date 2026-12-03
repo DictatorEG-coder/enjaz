@@ -39,7 +39,7 @@ private data class SharedQuickItemDraft(
 )
 
 private fun parseSharedDraft(intent: Intent?): SharedQuickItemDraft? {
-    if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return null
+    if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return null
 
     val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
     val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
