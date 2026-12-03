@@ -31,7 +31,7 @@ object UpdateManager {
                     return@Thread
                 }
                 val latest = manifest.optInt("versionCode", 0)
-                val current = activity.packageManager.getPackageInfo(activity.packageName, 0).longVersionCode.toInt()
+                val current = activity.packageManager.getPackageInfo(activity.packageName, 0).versionCode
                 if (latest <= current) {
                     show(report, "أنت تستخدم أحدث إصدار.")
                     return@Thread
@@ -44,6 +44,12 @@ object UpdateManager {
                     "بيانات رابط أو بصمة التحديث غير صالحة."
                 }
                 val file = download(url, expected, apk.optLong("sizeBytes", -1L), activity)
+                val archive = activity.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                    ?: throw IllegalStateException("ملف APK الذي تم تنزيله غير صالح.")
+                if (archive.packageName != activity.packageName || archive.versionCode != latest) {
+                    file.delete()
+                    throw IllegalStateException("هوية التطبيق أو رقم الإصدار داخل APK لا يطابق ملف التحديث.")
+                }
                 main.post {
                     try {
                         val uri = FileProvider.getUriForFile(activity, activity.packageName + ".updates", file)
