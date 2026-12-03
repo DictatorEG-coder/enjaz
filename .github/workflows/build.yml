@@ -1,4 +1,4 @@
-name: Enjaz CI and Release APK
+name: Enjaz Release APK
 
 on:
   push:
@@ -22,13 +22,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Run unit tests, lint, and debug build
-        run: gradle testDebugUnitTest lintDebug assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: enjaz-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+      - name: Run unit tests and lint checks (no APK build)
+        run: gradle testDebugUnitTest lintDebug --stacktrace
 
   release:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
