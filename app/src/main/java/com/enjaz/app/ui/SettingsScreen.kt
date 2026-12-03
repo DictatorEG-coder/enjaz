@@ -62,7 +62,7 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(10.dp))
 
-        Panel({ Icon(EIcons.Download, null, tint = Gold, modifier = Modifier.size(20.dp)) }, "التحديثات") {
+        Panel({ Icon(EIcons.Plan, null, tint = Gold, modifier = Modifier.size(20.dp)) }, "التحديثات") {
             Text("تحقق من توفر إصدار أحدث من إنجاز.", color = TextSoft, fontSize = 14.sp)
             Button(onClick = onCheckUpdates,
                 colors = ButtonDefaults.buttonColors(containerColor = Crimson, contentColor = Gold),
