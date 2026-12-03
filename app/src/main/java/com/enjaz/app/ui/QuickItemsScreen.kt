@@ -19,9 +19,14 @@ import com.enjaz.app.data.*
 import com.enjaz.app.theme.*
 
 @Composable
-fun QuickItemsScreen(repo: QuickItemsRepository) {
+fun QuickItemsScreen(
+    repo: QuickItemsRepository,
+    sharedTitle: String = "",
+    sharedUrl: String = "",
+    sharedDetails: String = ""
+) {
     val ctx = LocalContext.current
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by remember { mutableStateOf(sharedTitle.isNotBlank() || sharedUrl.isNotBlank() || sharedDetails.isNotBlank()) }
     var showDone by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val pending = repo.items.filter { !it.done }.sortedByDescending { it.createdAt }
@@ -90,7 +95,12 @@ fun QuickItemsScreen(repo: QuickItemsRepository) {
         Spacer(Modifier.height(12.dp))
     }
 
-    if (showAdd) AddQuickItemDialog(onDismiss = { showAdd = false }) { title, url, details, kind, hours ->
+    if (showAdd) AddQuickItemDialog(
+        initialTitle = sharedTitle,
+        initialUrl = sharedUrl,
+        initialDetails = sharedDetails,
+        onDismiss = { showAdd = false }
+    ) { title, url, details, kind, hours ->
         val error = repo.add(title, url, details, kind, hours)
         if (error == null) { message = "اتسجلت. المرة دي هنفتكرها إحنا الاتنين."; showAdd = false }
         error
@@ -131,12 +141,15 @@ private fun QuickItemCard(
 
 @Composable
 private fun AddQuickItemDialog(
+    initialTitle: String,
+    initialUrl: String,
+    initialDetails: String,
     onDismiss: () -> Unit,
     onSubmit: (String, String, String, QuickItemKind, String) -> String?
 ) {
-    var title by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var details by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf(initialTitle) }
+    var url by remember { mutableStateOf(initialUrl) }
+    var details by remember { mutableStateOf(initialDetails) }
     var hours by remember { mutableStateOf("24") }
     var kind by remember { mutableStateOf(QuickItemKind.OTHER) }
     var expanded by remember { mutableStateOf(false) }
@@ -144,12 +157,12 @@ private fun AddQuickItemDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Surface1,
-        title = { Text("إضافة إلى قائمة الإنجاز", color = Gold) },
+        title = { Text(if (initialUrl.isNotBlank() || initialDetails.isNotBlank()) "حفظ محتوى تمت مشاركته" else "إضافة إلى قائمة الإنجاز", color = Gold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(title, { title = it }, label = { Text("عايز تعمل إيه؟") }, singleLine = true)
                 OutlinedTextField(url, { url = it }, label = { Text("الرابط (اختياري)") }, singleLine = true)
-                OutlinedTextField(details, { details = it }, label = { Text("ملاحظاتك (اختياري)") }, minLines = 2)
+                OutlinedTextField(details, { details = it }, label = { Text("ملاحظاتك أو وصف المحتوى (اختياري)") }, minLines = 2)
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("النوع: ${kind.label}", color = Gold)
