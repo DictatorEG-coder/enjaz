@@ -148,7 +148,7 @@ class MainActivity : ComponentActivity() {
                                         onFavorites = { screen = "favorites" },
                                         onMonitor = { screen = "monitor" },
                                         onNotifs = { screen = "notifs" },
-                                        onCheckUpdates = { }
+                                        onCheckUpdates = { report -> UpdateManager.check(this@MainActivity, report) }
                                     )
                                     5 -> QuickItemsScreen(
                                         quickItems,
