@@ -35,7 +35,7 @@ fun openUrl(ctx: Context, url: String): Boolean = try {
 fun SettingsScreen(
     settings: AppSettings, usage: UsageHelper,
     onFavorites: () -> Unit, onMonitor: () -> Unit, onNotifs: () -> Unit,
-    onCheckUpdates: () -> Unit
+    onCheckUpdates: ((String) -> Unit) -> Unit
 ) {
     val ctx = LocalContext.current
     var msg by remember { mutableStateOf<String?>(null) }
@@ -64,7 +64,7 @@ fun SettingsScreen(
 
         Panel({ Icon(EIcons.Plan, null, tint = Gold, modifier = Modifier.size(20.dp)) }, "التحديثات") {
             Text("تحقق من توفر إصدار أحدث من إنجاز.", color = TextSoft, fontSize = 14.sp)
-            Button(onClick = onCheckUpdates,
+            Button(onClick = { onCheckUpdates { msg = it } },
                 colors = ButtonDefaults.buttonColors(containerColor = Crimson, contentColor = Gold),
                 modifier = Modifier.fillMaxWidth()) {
                 Text("التحقق من وجود تحديثات")
