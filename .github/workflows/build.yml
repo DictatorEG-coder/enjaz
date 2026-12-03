@@ -55,17 +55,26 @@ jobs:
           cleanup() { rm -f "$ENJAZ_KEYSTORE_PATH"; }
           trap cleanup EXIT
           printf '%s' "$ENJAZ_KEYSTORE_BASE64" | base64 --decode > "$ENJAZ_KEYSTORE_PATH"
-          keytool -list -keystore "$ENJAZ_KEYSTORE_PATH" -storepass "$ENJAZ_KEYSTORE_PASSWORD" -alias "$ENJAZ_KEY_ALIAS" >/dev/null
+
+          KEYSTORE_CERT="$(keytool -list -v -keystore "$ENJAZ_KEYSTORE_PATH" -storepass "$ENJAZ_KEYSTORE_PASSWORD" -alias "$ENJAZ_KEY_ALIAS" | awk -F': ' '/SHA256:/ {print toupper($2); exit}' | tr -d ':')"
+          test -n "$KEYSTORE_CERT"
+          echo "Configured keystore certificate SHA-256: $KEYSTORE_CERT"
+
           gradle assembleRelease --stacktrace
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$APKSIGNER"
           "$APKSIGNER" verify --verbose "$APK"
-          ACTUAL_CERT="$( "$APKSIGNER" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF)}' | tr -d ':' )"
+          APK_CERT="$( "$APKSIGNER" verify --print-certs "$APK" | awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF)}' | tr -d ':' )"
           EXPECTED_CERT="3EC084FF69BD02CD030C331514D0A34A41798C32D5CD4FF9AC0AEED3FE25C0F3"
-          test "$ACTUAL_CERT" = "$EXPECTED_CERT"
-          echo "Release APK signature fingerprint verified: $ACTUAL_CERT"
+
+          echo "Built Release APK certificate SHA-256: $APK_CERT"
+          echo "Expected installed-app certificate SHA-256: $EXPECTED_CERT"
+          test "$APK_CERT" = "$KEYSTORE_CERT" || { echo "::error::APK was not signed with the configured Enjaz keystore alias."; exit 1; }
+          test "$APK_CERT" = "$EXPECTED_CERT" || { echo "::error::Configured GitHub signing secret does not match the existing Enjaz installation certificate. Keep the existing key; correct the repository secret from the original keystore."; exit 1; }
+          echo "Release APK signing identity verified."
+
       - uses: actions/upload-artifact@v4
         with:
           name: enjaz-release-apk
