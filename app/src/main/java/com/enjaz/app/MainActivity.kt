@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -109,6 +110,13 @@ class MainActivity : ComponentActivity() {
                         )
                         "main" -> Scaffold(
                             containerColor = Ink,
+                            floatingActionButton = {
+                                SmallFloatingActionButton(
+                                    onClick = { openUrl(this@MainActivity, CHANNEL_URL) },
+                                    containerColor = Crimson,
+                                    contentColor = Gold
+                                ) { TelegramIcon(Modifier.padding(4.dp)) }
+                            },
                             bottomBar = {
                                 NavigationBar(containerColor = Surface1) {
                                     tabs.forEachIndexed { i, (label, icon) ->
@@ -139,7 +147,8 @@ class MainActivity : ComponentActivity() {
                                         settings, usage,
                                         onFavorites = { screen = "favorites" },
                                         onMonitor = { screen = "monitor" },
-                                        onNotifs = { screen = "notifs" }
+                                        onNotifs = { screen = "notifs" },
+                                        onCheckUpdates = { }
                                     )
                                     5 -> QuickItemsScreen(
                                         quickItems,
