@@ -1,5 +1,6 @@
 package com.enjaz.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -31,10 +32,40 @@ import com.enjaz.app.notify.ReminderScheduler
 import com.enjaz.app.theme.*
 import com.enjaz.app.ui.*
 
+private data class SharedQuickItemDraft(
+    val title: String,
+    val url: String,
+    val details: String
+)
+
+private fun parseSharedDraft(intent: Intent?): SharedQuickItemDraft? {
+    if (intent?.action != Intent.ACTION_SEND || intent.type != "text/plain") return null
+
+    val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+    val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+    if (sharedText.isBlank() && subject.isBlank()) return null
+
+    val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+    val url = urlRegex.find(sharedText)?.value?.trimEnd('.', ',', ';', ')', ']', '}', '،', '؛') ?: ""
+    val details = if (url.isNotBlank()) {
+        sharedText.replace(url, "").trim().trim('-', '—', '|', ':', ' ')
+    } else {
+        sharedText
+    }
+    val title = when {
+        subject.isNotBlank() -> subject.take(100)
+        url.isNotBlank() -> "فيديو أو رابط مشترك"
+        sharedText.isNotBlank() -> sharedText.lineSequence().first().trim().take(100)
+        else -> "محتوى مشترك"
+    }
+    return SharedQuickItemDraft(title, url, details.take(500))
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val sharedDraft = parseSharedDraft(intent)
         val app = applicationContext
         val wisdomRepo = WisdomRepository(app)
         val data = DataRepository(app)
@@ -64,8 +95,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             EnjazTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    var screen by remember { mutableStateOf("wisdom") }
-                    var tab by remember { mutableStateOf(0) }
+                    var screen by remember { mutableStateOf(if (sharedDraft != null) "main" else "wisdom") }
+                    var tab by remember { mutableStateOf(if (sharedDraft != null) 5 else 0) }
                     var favs by remember { mutableStateOf(wisdomRepo.favoriteIds()) }
                     var welcome by remember { mutableStateOf(absenceMsg) }
 
@@ -110,7 +141,12 @@ class MainActivity : ComponentActivity() {
                                         onMonitor = { screen = "monitor" },
                                         onNotifs = { screen = "notifs" }
                                     )
-                                    5 -> QuickItemsScreen(quickItems)
+                                    5 -> QuickItemsScreen(
+                                        quickItems,
+                                        sharedTitle = sharedDraft?.title.orEmpty(),
+                                        sharedUrl = sharedDraft?.url.orEmpty(),
+                                        sharedDetails = sharedDraft?.details.orEmpty()
+                                    )
                                 }
                             }
                         }
