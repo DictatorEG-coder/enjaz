@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_to_central:
+        description: "Publish the verified signed APK and stable manifest to Dictator-Updates"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -85,3 +91,89 @@ jobs:
           name: enjaz-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 14
+
+  publish-central:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_to_central == true
+    needs: [verify, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: enjaz-release-apk
+          path: dist
+      - name: Check central repository publishing credential
+        env:
+          UPDATES_TOKEN: ${{ secrets.DICTATOR_UPDATES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$UPDATES_TOKEN" || {
+            echo "::error::DICTATOR_UPDATES_TOKEN is missing. Add the existing narrowly scoped token as an Actions secret with Contents read/write access to Dictator-Updates. This is not an APK signing key."
+            exit 1
+          }
+      - uses: actions/checkout@v4
+        with:
+          repository: DictatorEG-coder/Dictator-Updates
+          ref: main
+          path: updates
+          token: ${{ secrets.DICTATOR_UPDATES_TOKEN }}
+      - name: Publish immutable APK and update Enjaz stable manifest
+        env:
+          GH_TOKEN: ${{ secrets.DICTATOR_UPDATES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts | head -n1)"
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]]
+          [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]
+          test -s "dist/app-release.apk"
+          mkdir -p dist/publish
+          cp "dist/app-release.apk" "dist/publish/enjaz.apk"
+          APK="dist/publish/enjaz.apk"
+          TAG="enjaz-v$VERSION"
+          if gh release view "$TAG" --repo DictatorEG-coder/Dictator-Updates >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists; published releases are immutable."
+            exit 1
+          fi
+          SHA256="$(sha256sum "$APK" | cut -d' ' -f1)"
+          SIZE="$(stat -c '%s' "$APK")"
+          APK_URL="https://github.com/DictatorEG-coder/Dictator-Updates/releases/download/$TAG/enjaz.apk"
+          python3 - "$VERSION" "$VERSION_CODE" "$SHA256" "$SIZE" "$APK_URL" <<'PY'
+          import datetime, json, pathlib, sys
+          version, code, digest, size, url = sys.argv[1:]
+          path = pathlib.Path("updates/apps/enjaz/stable.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          previous = data.get("versionCode")
+          if previous is not None and int(code) <= int(previous):
+              raise SystemExit(f"versionCode {code} must be greater than published {previous}")
+          data.update({
+              "schemaVersion": 1,
+              "appId": "enjaz",
+              "packageName": "com.enjaz.app",
+              "appName": "إنجاز",
+              "channel": "stable",
+              "published": True,
+              "latestVersion": version,
+              "versionCode": int(code),
+              "minimumSupportedVersionCode": int(data.get("minimumSupportedVersionCode") or 1),
+              "releaseNotes": "إضافة اختيار التاريخ بعجلات في المواد والمهام وتحسينات الاستقرار.",
+              "publishedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "apk": {"url": url, "sha256": digest, "sizeBytes": int(size)}
+          })
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          python3 updates/scripts/validate_manifests.py
+          gh release create "$TAG" "$APK#enjaz.apk" --repo DictatorEG-coder/Dictator-Updates --title "Enjaz $VERSION" --notes "Enjaz stable release $VERSION (build $VERSION_CODE)"
+          cd updates
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/enjaz/stable.json
+          git commit -m "Publish Enjaz $VERSION update manifest"
+          git push origin main
